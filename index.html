@@ -36,6 +36,7 @@ h1 i{font-weight:400;color:var(--red)}
 #loc{font-family:var(--mono);font-size:11px;color:var(--ink2);text-align:right}
 .dial{margin:14px auto 4px;width:100%;max-width:380px;aspect-ratio:1}
 .dial svg{width:100%;height:100%;display:block;overflow:visible}
+.cap{text-align:center;font:500 10px var(--mono);letter-spacing:.12em;color:var(--ink2);margin-top:6px}
 .units{display:flex;gap:0;margin:10px auto 14px;border:1.5px solid var(--ink);border-radius:999px;overflow:hidden;width:max-content}
 .units button{font:500 12px var(--mono);padding:7px 14px;background:transparent;color:var(--ink);border:0;border-right:1.5px solid var(--ink);cursor:pointer}
 .units button:last-child{border-right:0}
@@ -53,6 +54,10 @@ h1 i{font-weight:400;color:var(--red)}
 .h svg{width:30px;height:30px;display:block;margin:4px auto}
 .h b{font:600 14px var(--serif);display:block}
 #status{font:400 11px var(--mono);color:var(--ink2);text-align:center;margin-top:14px;line-height:1.6}
+#tools{display:flex;gap:8px;justify-content:center;margin-top:12px;flex-wrap:wrap}
+#tools button{font:500 12px var(--mono);padding:8px 12px;background:var(--paper2);color:var(--ink);border:1.5px solid var(--ink);border-radius:6px;box-shadow:2px 2px 0 var(--ink);cursor:pointer}
+#ver{font:500 11px var(--mono);letter-spacing:.1em;color:var(--ink2);text-align:center;margin-top:16px;padding-top:10px;border-top:1px solid var(--line)}
+#raw{font:400 10px var(--mono);color:var(--ink2);text-align:center;margin-top:10px;min-height:14px}
 #enable{display:none;margin:12px auto 0;font:600 15px var(--serif);background:var(--red);color:#fff;border:0;border-radius:6px;padding:12px 20px;box-shadow:3px 3px 0 var(--ink);cursor:pointer}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -85,6 +90,7 @@ h1 i{font-weight:400;color:var(--red)}
     </svg>
   </div>
 
+  <div class="cap">HOLD PHONE FLAT · TOP EDGE TOWARD WHERE YOU FACE</div>
   <div class="units" id="units"></div>
 
   <div class="cards">
@@ -96,6 +102,13 @@ h1 i{font-weight:400;color:var(--red)}
 
   <button id="enable">Enable compass</button>
   <div id="status"></div>
+  <div id="tools">
+    <button id="flip">Flip 180°</button>
+    <button id="north">I'm facing north</button>
+    <button id="reset">Reset</button>
+  </div>
+  <div id="raw"></div>
+  <div id="ver">Windward v6 · Dec 20, 2026</div>
 </div>
 
 <script>
@@ -117,6 +130,7 @@ h1 i{font-weight:400;color:var(--red)}
   let heading = null;                         // smoothed target heading (deg) or null
   let shown = 0;                              // animated heading shown on dial
   let sx = 0, sy = 0, haveHeading = false;
+  let off = store.get('wd.off', 0), lastRaw = null, rawAt = 0;
 
   const svgNS = 'http://www.w3.org/2000/svg';
   const mk = (n, a) => { const e = document.createElementNS(svgNS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
@@ -213,36 +227,26 @@ h1 i{font-weight:400;color:var(--red)}
   /* ---------- compass ---------- */
   function pushHeading(h){
     if (h == null || isNaN(h)) return;
+    lastRaw = h; h = norm(h + off);
     const r = h * Math.PI / 180;
     if (!haveHeading){ sx = Math.cos(r); sy = Math.sin(r); haveHeading = true; shown = norm(h); $('status').dataset.c = 'live'; setStatus(); }
     else { sx += (Math.cos(r) - sx) * 0.25; sy += (Math.sin(r) - sy) * 0.25; }
     heading = norm(Math.atan2(sy, sx) * 180 / Math.PI);
     renderRel();
   }
-  // Heading of where you face. Flat phone -> top edge direction; upright -> back camera direction; blended in between.
-  function headingFrom(alpha, beta, gamma){
-    const d = Math.PI / 180, a = alpha * d, b = beta * d, g = gamma * d;
-    const cA = Math.cos(a), sA = Math.sin(a), cB = Math.cos(b), sB = Math.sin(b), cG = Math.cos(g), sG = Math.sin(g);
-    // top edge (y axis) projected on horizon: east, north
-    let te = -sA * cB, tn = cA * cB;
-    // back of phone (-z axis) projected on horizon
-    let be = -(cA * sG + sA * sB * cG), bn = -(sA * sG - cA * sB * cG);
-    const tl = Math.hypot(te, tn) || 1, bl = Math.hypot(be, bn) || 1;
-    te /= tl; tn /= tl; be /= bl; bn /= bl;
-    const up = cB * cG;                                   // 1 = flat face-up, 0 = upright
-    const w = Math.min(1, Math.max(0, (Math.abs(up) - 0.35) / 0.4));
-    const e = w * te + (1 - w) * be, n = w * tn + (1 - w) * bn;
-    return norm(Math.atan2(e, n) * 180 / Math.PI);
-  }
+  // Phone held flat, top edge toward where you face: heading = 360 - alpha
+  function headingFrom(alpha){ return norm(360 - alpha); }
   let gotAbs = false;
   function onAbs(e){
     if (e.alpha == null) return;
     gotAbs = true;
-    pushHeading(headingFrom(e.alpha, e.beta, e.gamma));
+    pushHeading(headingFrom(e.alpha));
+    const n = Date.now();
+    if (n - rawAt > 250){ rawAt = n; $('raw').textContent = `sensor α${e.alpha.toFixed(0)} β${e.beta.toFixed(0)} γ${e.gamma.toFixed(0)} · raw ${lastRaw.toFixed(0)}° · offset ${off}°`; }
   }
   function onRel(e){
     if (e.webkitCompassHeading != null) { gotAbs = true; pushHeading(e.webkitCompassHeading); }
-    else if (e.absolute && e.alpha != null) { gotAbs = true; pushHeading(headingFrom(e.alpha, e.beta, e.gamma)); }
+    else if (e.absolute && e.alpha != null) { gotAbs = true; pushHeading(headingFrom(e.alpha)); }
   }
   function startCompass(){
     window.addEventListener('deviceorientationabsolute', onAbs, true);
@@ -260,6 +264,13 @@ h1 i{font-weight:400;color:var(--red)}
     }catch(err){ $('status').dataset.c = 'denied'; setStatus(); }
   }
   $('enable').onclick = enableClick;
+  function setOff(v){
+    off = norm(v); store.set('wd.off', off);
+    if (lastRaw != null){ const r = (lastRaw + off) * Math.PI / 180; sx = Math.cos(r); sy = Math.sin(r); heading = norm(lastRaw + off); renderRel(); }
+  }
+  $('flip').onclick = () => setOff(off + 180);
+  $('north').onclick = () => { if (lastRaw != null) setOff(-lastRaw); };
+  $('reset').onclick = () => setOff(0);
 
   /* ---------- status line ---------- */
   function setStatus(msg){
