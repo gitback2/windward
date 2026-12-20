@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Windward</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#efe4cb">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Windward">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#efe4cb; --paper2:#f7f0de; --ink:#14213d; --ink2:#4a5675;
+  --red:#c8402a; --brass:#b8893b; --line:rgba(20,33,61,.18);
+  --serif:'Fraunces',Georgia,'Times New Roman',serif;
+  --mono:'DM Mono',ui-monospace,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--serif);min-height:100%}
+body{
+  padding:max(14px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));
+  background-image:
+    radial-gradient(circle at 20% 10%,rgba(184,137,59,.10),transparent 45%),
+    repeating-linear-gradient(0deg,transparent 0 31px,rgba(20,33,61,.045) 31px 32px);
+}
+.wrap{max-width:460px;margin:0 auto}
+header{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid var(--ink);padding-bottom:8px}
+h1{margin:0;font-weight:800;font-size:26px;letter-spacing:.02em;font-variation-settings:'opsz' 144}
+h1 i{font-weight:400;color:var(--red)}
+#loc{font-family:var(--mono);font-size:11px;color:var(--ink2);text-align:right}
+.dial{margin:14px auto 4px;width:100%;max-width:380px;aspect-ratio:1}
+.dial svg{width:100%;height:100%;display:block;overflow:visible}
+.units{display:flex;gap:0;margin:10px auto 14px;border:1.5px solid var(--ink);border-radius:999px;overflow:hidden;width:max-content}
+.units button{font:500 12px var(--mono);padding:7px 14px;background:transparent;color:var(--ink);border:0;border-right:1.5px solid var(--ink);cursor:pointer}
+.units button:last-child{border-right:0}
+.units button.on{background:var(--ink);color:var(--paper)}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{background:var(--paper2);border:1.5px solid var(--ink);border-radius:6px;padding:10px 12px;box-shadow:3px 3px 0 var(--ink)}
+.card.wide{grid-column:1/-1}
+.k{font:500 10px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink2)}
+.v{font-weight:600;font-size:24px;margin-top:2px;line-height:1.15}
+.v small{font:400 12px var(--mono);color:var(--ink2)}
+.sub{font:400 12px var(--mono);color:var(--ink2);margin-top:3px}
+.hourly{display:flex;gap:8px;overflow-x:auto;padding:8px 2px 4px;scrollbar-width:none}
+.hourly::-webkit-scrollbar{display:none}
+.h{flex:0 0 52px;text-align:center;font:400 11px var(--mono)}
+.h svg{width:30px;height:30px;display:block;margin:4px auto}
+.h b{font:600 14px var(--serif);display:block}
+#status{font:400 11px var(--mono);color:var(--ink2);text-align:center;margin-top:14px;line-height:1.6}
+#enable{display:none;margin:12px auto 0;font:600 15px var(--serif);background:var(--red);color:#fff;border:0;border-radius:6px;padding:12px 20px;box-shadow:3px 3px 0 var(--ink);cursor:pointer}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Wind<i>ward</i></h1>
+    <div id="loc">locating…</div>
+  </header>
+
+  <div class="dial">
+    <svg viewBox="-200 -200 400 400" role="img" aria-label="Compass with wind arrow">
+      <circle r="190" fill="none"/>
+      <g id="dial">
+        <circle r="180" fill="#f7f0de" stroke="#14213d" stroke-width="3"/>
+        <circle r="128" fill="none" stroke="#14213d" stroke-width="1.2"/>
+        <circle r="64" fill="none" stroke="#14213d" stroke-opacity=".25" stroke-dasharray="2 5"/>
+        <g id="ticks"></g>
+        <g id="wind" style="display:none">
+          <line x1="0" y1="-128" x2="0" y2="128" stroke="#c8402a" stroke-opacity=".25" stroke-width="2" stroke-dasharray="3 5"/>
+          <polygon points="-9,-122 9,-122 9,-52 26,-52 0,-14 -26,-52 -9,-52" fill="#c8402a" stroke="#14213d" stroke-width="2" stroke-linejoin="round"/>
+          <circle cx="0" cy="-180" r="7" fill="#c8402a" stroke="#14213d" stroke-width="2"/>
+        </g>
+      </g>
+      <polygon points="-10,-200 10,-200 0,-181" fill="#14213d"/>
+      <text id="spd" x="0" y="26" text-anchor="middle" font-family="Fraunces,Georgia,serif" font-weight="800" font-size="50" fill="#14213d">--</text>
+      <text id="unitLbl" x="0" y="48" text-anchor="middle" font-family="DM Mono,monospace" font-size="13" fill="#4a5675">kn</text>
+      <text id="bft" x="0" y="82" text-anchor="middle" font-family="Fraunces,Georgia,serif" font-style="italic" font-size="15" fill="#c8402a"></text>
+    </svg>
+  </div>
+
+  <div class="units" id="units"></div>
+
+  <div class="cards">
+    <div class="card"><div class="k">Wind from</div><div class="v" id="from">--</div><div class="sub" id="fromDeg"></div></div>
+    <div class="card"><div class="k">Gusts</div><div class="v" id="gust">--</div><div class="sub" id="gustU"></div></div>
+    <div class="card wide"><div class="k">Relative to where you face</div><div class="v" id="rel">--</div><div class="sub" id="relSub">Enable the compass to see this</div></div>
+    <div class="card wide"><div class="k">Next 12 hours</div><div class="hourly" id="hourly"></div></div>
+  </div>
+
+  <button id="enable">Enable compass</button>
+  <div id="status"></div>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const CARD = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+  const BFT = ['Calm','Light air','Light breeze','Gentle breeze','Moderate breeze','Fresh breeze','Strong breeze','Near gale','Gale','Strong gale','Storm','Violent storm','Hurricane force'];
+  const BFT_MS = [0.3,1.6,3.4,5.5,8,10.8,13.9,17.2,20.8,24.5,28.5,32.7];
+  const UNITS = { kn:{f:1.943844,l:'kn'}, mph:{f:2.236936,l:'mph'}, kmh:{f:3.6,l:'km/h'}, ms:{f:1,l:'m/s'} };
+
+  const store = {
+    get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+    set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+  };
+
+  let unit = store.get('wd.unit', 'kn');
+  let wind = store.get('wd.wind', null);      // {speed,dir,gust,hourly:[{t,speed,dir}],at}
+  let pos = store.get('wd.pos', null);
+  let heading = null;                         // smoothed target heading (deg) or null
+  let shown = 0;                              // animated heading shown on dial
+  let sx = 0, sy = 0, haveHeading = false;
+
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const mk = (n, a) => { const e = document.createElementNS(svgNS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
+
+  /* ---------- dial ticks ---------- */
+  (function buildTicks(){
+    const g = $('ticks');
+    for (let d = 0; d < 360; d += 5){
+      const major = d % 30 === 0, mid = d % 10 === 0;
+      const len = major ? 16 : mid ? 10 : 6;
+      g.appendChild(mk('line', { x1:0, y1:-180, x2:0, y2:-180 + len, stroke:'#14213d', 'stroke-width': major ? 2.4 : 1.2, transform:`rotate(${d})` }));
+    }
+    for (let d = 0; d < 360; d += 30){
+      const card = d % 90 === 0;
+      const t = mk('text', {
+        x:0, y: card ? -146 : -148, 'text-anchor':'middle',
+        'font-family': card ? 'Fraunces,Georgia,serif' : 'DM Mono,monospace',
+        'font-weight': card ? 800 : 400,
+        'font-size': card ? 30 : 12,
+        fill: d === 0 ? '#c8402a' : '#14213d',
+        transform:`rotate(${d})`
+      });
+      t.textContent = card ? 'NESW'[d/90] : d;
+      g.appendChild(t);
+    }
+  })();
+
+  /* ---------- units ---------- */
+  function buildUnits(){
+    const w = $('units'); w.innerHTML = '';
+    Object.keys(UNITS).forEach(k => {
+      const b = document.createElement('button');
+      b.textContent = UNITS[k].l; b.className = k === unit ? 'on' : '';
+      b.onclick = () => { unit = k; store.set('wd.unit', k); buildUnits(); render(); };
+      w.appendChild(b);
+    });
+  }
+  const conv = ms => ms * UNITS[unit].f;
+  const fmt = ms => { const v = conv(ms); return v < 10 ? v.toFixed(1) : Math.round(v); };
+  const card = deg => CARD[Math.round(deg / 22.5) % 16];
+  const bft = ms => { let i = 0; while (i < BFT_MS.length && ms >= BFT_MS[i]) i++; return BFT[i]; };
+  const norm = a => ((a % 360) + 360) % 360;
+  const signed = a => ((a + 540) % 360) - 180;
+
+  /* ---------- render text ---------- */
+  function render(){
+    $('unitLbl').textContent = UNITS[unit].l;
+    if (!wind){ return; }
+    $('spd').textContent = fmt(wind.speed);
+    $('bft').textContent = bft(wind.speed);
+    $('from').textContent = card(wind.dir);
+    $('fromDeg').textContent = Math.round(wind.dir) + '° · blowing toward ' + card(norm(wind.dir + 180));
+    $('gust').innerHTML = fmt(wind.gust) + ' <small>' + UNITS[unit].l + '</small>';
+    $('gustU').textContent = wind.gust - wind.speed > 3 ? 'gusty' : 'steady';
+    $('wind').style.display = '';
+    $('wind').setAttribute('transform', `rotate(${wind.dir})`);
+    renderHourly();
+    renderRel();
+  }
+
+  function renderRel(){
+    if (!wind) return;
+    if (!haveHeading){ $('rel').textContent = '--'; $('relSub').textContent = 'Compass off — dial is fixed north-up'; return; }
+    const rel = signed(wind.dir - heading);
+    const a = Math.abs(rel);
+    const head = wind.speed * Math.cos(rel * Math.PI/180);
+    const cross = wind.speed * Math.sin(rel * Math.PI/180);
+    const side = rel > 0 ? 'right' : 'left';
+    let word = a < 22 ? 'Headwind' : a > 158 ? 'Tailwind' : a < 68 ? 'Front quarter' : a > 112 ? 'Rear quarter' : 'Crosswind';
+    $('rel').textContent = a < 22 || a > 158 ? word : word + ' · ' + side;
+    $('relSub').textContent = `${Math.round(a)}° ${side} of ahead · head ${fmt(Math.abs(head))} ${head < 0 ? '(tail)' : ''} · cross ${fmt(Math.abs(cross))}`;
+  }
+
+  function renderHourly(){
+    const h = $('hourly'); h.innerHTML = '';
+    (wind.hourly || []).forEach(p => {
+      const hr = +p.t.slice(11, 13);
+      const lbl = (hr % 12 || 12) + (hr < 12 ? 'a' : 'p');
+      const d = document.createElement('div'); d.className = 'h';
+      d.innerHTML = `${lbl}<svg viewBox="-15 -15 30 30"><g transform="rotate(${p.dir})"><polygon points="-3,-12 3,-12 3,-3 8,-3 0,11 -8,-3 -3,-3" fill="#c8402a" stroke="#14213d" stroke-width="1.5" stroke-linejoin="round"/></g></svg><b>${fmt(p.speed)}</b>${card(p.dir)}`;
+      h.appendChild(d);
+    });
+  }
+
+  /* ---------- animation loop ---------- */
+  function frame(){
+    const target = haveHeading ? heading : 0;
+    const d = signed(target - shown);
+    if (Math.abs(d) > 0.05) shown = norm(shown + d * 0.22);
+    $('dial').setAttribute('transform', `rotate(${(-shown).toFixed(2)})`);
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------- compass ---------- */
+  function pushHeading(h){
+    if (h == null || isNaN(h)) return;
+    const r = h * Math.PI / 180;
+    if (!haveHeading){ sx = Math.cos(r); sy = Math.sin(r); haveHeading = true; shown = norm(h); $('status').dataset.c = 'live'; setStatus(); }
+    else { sx += (Math.cos(r) - sx) * 0.25; sy += (Math.sin(r) - sy) * 0.25; }
+    heading = norm(Math.atan2(sy, sx) * 180 / Math.PI);
+    renderRel();
+  }
+  // W3C tilt-compensated heading (works flat or held upright)
+  function headingFrom(alpha, beta, gamma){
+    const d = Math.PI / 180, a = alpha * d, b = beta * d, g = gamma * d;
+    const cA = Math.cos(a), sA = Math.sin(a), sB = Math.sin(b), cG = Math.cos(g), sG = Math.sin(g);
+    const rA = -cA * sG - sA * sB * cG;
+    const rB = -sA * sG + cA * sB * cG;
+    let h = Math.atan(rA / rB);
+    if (rB < 0) h += Math.PI; else if (rA < 0) h += 2 * Math.PI;
+    return h * 180 / Math.PI;
+  }
+  let gotAbs = false;
+  function onAbs(e){
+    if (e.alpha == null) return;
+    gotAbs = true;
+    pushHeading(headingFrom(e.alpha, e.beta, e.gamma));
+  }
+  function onRel(e){
+    if (e.webkitCompassHeading != null) { gotAbs = true; pushHeading(e.webkitCompassHeading); }
+    else if (e.absolute && e.alpha != null) { gotAbs = true; pushHeading(headingFrom(e.alpha, e.beta, e.gamma)); }
+  }
+  function startCompass(){
+    window.addEventListener('deviceorientationabsolute', onAbs, true);
+    window.addEventListener('deviceorientation', onRel, true);
+    setTimeout(() => { if (!gotAbs){ $('status').dataset.c = 'none'; setStatus(); } }, 2500);
+  }
+  async function enableClick(){
+    try{
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function'){
+        const r = await DeviceOrientationEvent.requestPermission();
+        if (r !== 'granted'){ $('status').dataset.c = 'denied'; setStatus(); return; }
+      }
+      $('enable').style.display = 'none';
+      startCompass();
+    }catch(err){ $('status').dataset.c = 'denied'; setStatus(); }
+  }
+  $('enable').onclick = enableClick;
+
+  /* ---------- status line ---------- */
+  function setStatus(msg){
+    const c = $('status').dataset.c;
+    const parts = [];
+    parts.push(c === 'live' ? 'Compass live' : c === 'none' ? 'No compass sensor found' : c === 'denied' ? 'Compass permission denied' : 'Compass starting…');
+    if (wind && wind.at) parts.push('Wind updated ' + new Date(wind.at).toLocaleTimeString([], { hour:'numeric', minute:'2-digit' }));
+    if (msg) parts.push(msg);
+    $('status').innerHTML = parts.join('<br>');
+    if (c === 'none' || c === 'denied') $('enable').style.display = 'block';
+  }
+
+  /* ---------- location + wind ---------- */
+  function fmtLoc(p){ return Math.abs(p.lat).toFixed(2) + '°' + (p.lat >= 0 ? 'N' : 'S') + ' ' + Math.abs(p.lon).toFixed(2) + '°' + (p.lon >= 0 ? 'E' : 'W'); }
+
+  async function fetchWind(){
+    if (!pos) return;
+    $('loc').textContent = fmtLoc(pos);
+    const u = `https://api.open-meteo.com/v1/forecast?latitude=${pos.lat}&longitude=${pos.lon}` +
+      `&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m` +
+      `&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m` +
+      `&wind_speed_unit=ms&timezone=auto&forecast_hours=12`;
+    try{
+      const r = await fetch(u); if (!r.ok) throw new Error(r.status);
+      const j = await r.json();
+      wind = {
+        speed: j.current.wind_speed_10m, dir: j.current.wind_direction_10m, gust: j.current.wind_gusts_10m,
+        hourly: j.hourly.time.map((t, i) => ({ t, speed: j.hourly.wind_speed_10m[i], dir: j.hourly.wind_direction_10m[i] })),
+        at: Date.now()
+      };
+      store.set('wd.wind', wind);
+      render(); setStatus();
+    }catch(err){
+      render(); setStatus(wind ? 'Offline — showing last reading' : 'Could not load wind data');
+    }
+  }
+
+  function locate(){
+    if (!navigator.geolocation){ setStatus('Location not available'); return; }
+    navigator.geolocation.getCurrentPosition(p => {
+      pos = { lat: p.coords.latitude, lon: p.coords.longitude };
+      store.set('wd.pos', pos); fetchWind();
+    }, () => {
+      $('loc').textContent = pos ? fmtLoc(pos) + ' (saved)' : 'no location';
+      if (pos) fetchWind(); else setStatus('Allow location to get local wind');
+    }, { enableHighAccuracy:false, timeout:12000, maximumAge:600000 });
+  }
+
+  /* ---------- boot ---------- */
+  buildUnits();
+  if (wind) render();
+  requestAnimationFrame(frame);
+  setStatus();
+  const needsGesture = typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function';
+  if (needsGesture){ $('enable').style.display = 'block'; } else { startCompass(); }
+  locate();
+  setInterval(locate, 10 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && (!wind || Date.now() - wind.at > 5 * 60 * 1000)) locate(); });
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>
